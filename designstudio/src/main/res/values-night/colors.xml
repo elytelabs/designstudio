@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Surface & Backgrounds -->
+    <color name="studio_sheet_bg">#1E293B</color>
+    <color name="studio_card_bg">#0F172A</color>
+    <color name="studio_item_bg">#334155</color>
+    <color name="studio_border">#64748B</color>
+
+    <!-- Typography -->
+    <color name="studio_text_primary">#F8FAFC</color>
+    <color name="studio_text_secondary">#CBD5E1</color>
+    <color name="studio_text_tertiary">#64748B</color>
+
+    <!-- Controls / Chips -->
+    <color name="studio_chip_bg">#334155</color>
+    <color name="studio_chip_text">#E2E8F0</color>
+    <color name="studio_drag_handle">#475569</color>
+</resources>

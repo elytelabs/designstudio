@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="40dp"
+    android:layout_height="40dp"
+    android:layout_marginEnd="8dp">
+
+    <!-- Active Selection Outer Ring -->
+    <View
+        android:id="@+id/viewActiveRing"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_swatch_active_ring"
+        android:visibility="gone" />
+
+    <!-- Color Circle Card -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardColorSwatch"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_gravity="center"
+        app:cardBackgroundColor="@android:color/transparent"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
+        app:cardMaxElevation="0dp"
+        app:strokeWidth="2dp"
+        app:strokeColor="@color/studio_border">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <!-- Solid Color View -->
+            <View
+                android:id="@+id/viewSwatchColor"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <!-- 'None' / Transparent Indicator Icon -->
+            <ImageView
+                android:id="@+id/ivNoneIcon"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_none_swatch"
+                android:visibility="gone" />
+
+            <!-- Selected Check Icon -->
+            <ImageView
+                android:id="@+id/ivSelectedCheck"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_check"
+                android:visibility="gone" />
+        </FrameLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Locked Badge -->
+    <ImageView
+        android:id="@+id/ivSwatchLockBadge"
+        android:layout_width="14dp"
+        android:layout_height="14dp"
+        android:layout_gravity="top|end"
+        android:background="@drawable/bg_lock_badge"
+        android:contentDescription="@string/dh_locked"
+        android:padding="2dp"
+        android:src="@drawable/ic_lock_badge"
+        android:visibility="gone" />
+</FrameLayout>

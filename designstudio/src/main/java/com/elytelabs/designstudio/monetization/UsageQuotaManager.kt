@@ -1,0 +1,78 @@
+package com.elytelabs.designstudio.monetization
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+
+class UsageQuotaManager(context: Context) {
+
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    companion object {
+        private const val PREFS_NAME = "designstudio_usage_quota"
+        private const val KEY_LAST_DAY = "key_last_epoch_day"
+        private const val KEY_REMAINING_EDITS = "key_remaining_edits"
+        private const val KEY_IS_PRO_USER = "key_is_pro_user"
+
+        const val DEFAULT_DAILY_FREE_EDITS = 3
+        const val BONUS_EDITS_PER_AD = 5
+        private const val MILLIS_IN_DAY = 86_400_000L
+    }
+
+    private fun getTodayEpochDay(): Long = System.currentTimeMillis() / MILLIS_IN_DAY
+
+    fun isProUser(): Boolean {
+        return prefs.getBoolean(KEY_IS_PRO_USER, false)
+    }
+
+    fun setProUser(isPro: Boolean) {
+        prefs.edit { putBoolean(KEY_IS_PRO_USER, isPro) }
+    }
+
+    fun getRemainingEdits(dailyFreeLimit: Int = DEFAULT_DAILY_FREE_EDITS): Int {
+        if (isProUser()) return Int.MAX_VALUE
+
+        val today = getTodayEpochDay()
+        val lastDay = prefs.getLong(KEY_LAST_DAY, 0L)
+
+        if (today != lastDay) {
+            prefs.edit {
+                putLong(KEY_LAST_DAY, today)
+                    .putInt(KEY_REMAINING_EDITS, dailyFreeLimit)
+            }
+            return dailyFreeLimit
+        }
+
+        return prefs.getInt(KEY_REMAINING_EDITS, dailyFreeLimit)
+    }
+
+    fun consumeEdit(dailyFreeLimit: Int = DEFAULT_DAILY_FREE_EDITS): Boolean {
+        if (isProUser()) return true
+
+        val remaining = getRemainingEdits(dailyFreeLimit)
+        return if (remaining > 0) {
+            prefs.edit { putInt(KEY_REMAINING_EDITS, remaining - 1) }
+            true
+        } else {
+            false
+        }
+    }
+
+    fun addBonusEdits(bonusCount: Int = BONUS_EDITS_PER_AD, dailyFreeLimit: Int = DEFAULT_DAILY_FREE_EDITS): Int {
+        if (isProUser()) return Int.MAX_VALUE
+
+        val current = getRemainingEdits(dailyFreeLimit)
+        val updated = current + bonusCount
+        prefs.edit { putInt(KEY_REMAINING_EDITS, updated) }
+        return updated
+    }
+
+    fun setRemainingEdits(edits: Int) {
+        val today = getTodayEpochDay()
+        prefs.edit {
+            putLong(KEY_LAST_DAY, today)
+                .putInt(KEY_REMAINING_EDITS, edits)
+        }
+    }
+}

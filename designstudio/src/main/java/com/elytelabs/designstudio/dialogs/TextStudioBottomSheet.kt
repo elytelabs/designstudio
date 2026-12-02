@@ -1,0 +1,1176 @@
+package com.elytelabs.designstudio.dialogs
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.text.SpannableString
+import android.text.style.UnderlineSpan
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import androidx.annotation.ColorInt
+import androidx.annotation.ColorRes
+import androidx.cardview.widget.CardView
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.graphics.toColorInt
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.elytelabs.designstudio.R
+import com.elytelabs.designstudio.ui.adapters.ColorAdapter
+import com.elytelabs.designstudio.ui.adapters.ColorSwatchAdapter
+import com.elytelabs.designstudio.ui.adapters.FontStyleAdapter
+import com.elytelabs.designstudio.core.*
+import com.elytelabs.designstudio.monetization.*
+import com.elytelabs.designstudio.DesignStudio
+import com.elytelabs.designstudio.utils.DialogThemeHelper
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import java.util.Locale
+
+private data class PaletteCategory(val labelResId: Int, val colors: List<Int>)
+
+private val PALETTE_CATEGORIES = listOf(
+    PaletteCategory(R.string.dh_palette_all, StudioPalette.ALL_CURATED),
+    PaletteCategory(R.string.dh_palette_bold, StudioPalette.MOTIVATIONAL_BOLD),
+    PaletteCategory(R.string.dh_palette_neon, StudioPalette.AESTHETIC_NEON),
+    PaletteCategory(R.string.dh_palette_calm, StudioPalette.NATURE_SUFI_CALM),
+    PaletteCategory(R.string.dh_palette_pastel, StudioPalette.PASTEL_SOFT),
+    PaletteCategory(R.string.dh_palette_dark, StudioPalette.MELANCHOLY_DARK),
+    PaletteCategory(R.string.dh_palette_vintage, StudioPalette.VINTAGE_EARTHY)
+)
+
+private fun setupPaletteCategoryChips(
+    context: Context,
+    container: LinearLayout?,
+    accentList: ColorStateList,
+    onAccentColor: Int = Color.WHITE,
+    onCategorySelected: (List<Int>) -> Unit
+) {
+    if (container == null) return
+    container.removeAllViews()
+    val density = context.resources.displayMetrics.density
+    val chipViews = mutableListOf<TextView>()
+
+    PALETTE_CATEGORIES.forEachIndexed { index, category ->
+        val chip = TextView(context).apply {
+            text = context.getString(category.labelResId)
+            textSize = 11f
+            androidx.core.widget.TextViewCompat.setTextAppearance(this, com.google.android.material.R.style.TextAppearance_MaterialComponents_Body2)
+            setBackgroundResource(R.drawable.bg_tab_unselected)
+            val hPad = (10f * density).toInt()
+            val vPad = (4f * density).toInt()
+            setPadding(hPad, vPad, hPad, vPad)
+
+            val lp = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                if (index > 0) marginStart = (4f * density).toInt()
+                topMargin = (2f * density).toInt()
+                bottomMargin = (8f * density).toInt()
+            }
+            layoutParams = lp
+
+            val chipBg = ContextCompat.getColor(context, R.color.studio_chip_bg)
+            val chipTextColor = ContextCompat.getColor(context, R.color.studio_chip_text)
+
+            if (index == 0) {
+                backgroundTintList = accentList
+                setTextColor(onAccentColor)
+                setTypeface(null, Typeface.BOLD)
+            } else {
+                backgroundTintList = ColorStateList.valueOf(chipBg)
+                setTextColor(chipTextColor)
+                setTypeface(null, Typeface.NORMAL)
+            }
+
+            setOnClickListener {
+                chipViews.forEach { v ->
+                    if (v == this) {
+                        v.backgroundTintList = accentList
+                        v.setTextColor(onAccentColor)
+                        v.setTypeface(null, Typeface.BOLD)
+                    } else {
+                        v.backgroundTintList = ColorStateList.valueOf(chipBg)
+                        v.setTextColor(chipTextColor)
+                        v.setTypeface(null, Typeface.NORMAL)
+                    }
+                }
+                onCategorySelected(category.colors)
+            }
+        }
+        chipViews.add(chip)
+        container.addView(chip)
+    }
+}
+
+/**
+ * All-In-One Unified Text Studio Dialog for comprehensive typography styling:
+ * Fonts, Curated Colors, Formatting (Size & Alignment),
+ * Text Stroke/Outline, Visual Effects (Styles & Shadow), and Background Ribbon/Highlight.
+ *
+ * Features real-time live preview with custom wallpaper background canvas, monetization item locking, 1-Tap Reset,
+ * and zero redundant bottom buttons.
+ */
+class TextStudioBottomSheet(private val context: Context) {
+
+    private var initialConfig = TextTypographyConfig()
+    private var currentConfig = TextTypographyConfig()
+    private var samplePreviewText: String? = null
+    private var customFonts: List<Int>? = null
+    private var enabledTabs: Set<StudioTab> = StudioTab.DEFAULT
+    private var showPreviewPane: Boolean = true
+    private var backgroundDrawable: Drawable? = null
+    private var backgroundDrawableRes: Int? = null
+    private var backgroundColorInt: Int? = null
+    private var studioListener: TextStudioListener? = null
+    private var livePreviewListener: ((TextTypographyConfig) -> Unit)? = null
+    private var resetListener: (() -> TextTypographyConfig?)? = null
+    private var lockProvider: ItemLockProvider? = null
+    private var lockedItemClickListener: ((LockableItem, unlock: () -> Unit) -> Unit)? = null
+    private var dismissListener: (() -> Unit)? = null
+    private var customAccentColor: Int? = null
+    private var customTitle: String? = null
+
+    fun interface TextStudioListener {
+        fun onTypographyApplied(config: TextTypographyConfig)
+    }
+
+    /**
+     * Sets a custom header title for the dialog. If not specified, dynamically defaults to
+     * "Choose Font", "Choose Color", "Text Format", "Text Effects", "Text Stroke", "Text Highlight", or "Text Studio".
+     */
+    fun setTitle(title: String?) = apply { this.customTitle = title }
+
+    /**
+     * Sets a custom accent color for all sliders, active tabs, buttons, and badges.
+     * If not set, dynamically inherits ?attr/colorAccent / ?attr/colorPrimary from the host app theme.
+     */
+    fun setAccentColor(color: Int) = apply { this.customAccentColor = color }
+
+    /**
+     * Sets a custom accent color resource for all sliders, active tabs, buttons, and badges.
+     */
+    fun setAccentColorRes(resId: Int) = apply { this.customAccentColor = ContextCompat.getColor(context, resId) }
+
+    /**
+     * Sets the initial typography configuration for the studio editor.
+     */
+    fun setConfig(config: TextTypographyConfig) = apply {
+        this.initialConfig = config
+        this.currentConfig = config
+    }
+
+    /**
+     * Sets custom preview sample text for the live preview box and font cards.
+     */
+    fun setPreviewText(text: String?) = apply { this.samplePreviewText = text }
+
+    /**
+     * Sets the font resources to display in the Fonts tab.
+     */
+    fun setFonts(fonts: List<Int>) = apply { this.customFonts = fonts }
+
+    /**
+     * Sets the font resources to display in the Fonts tab.
+     */
+    fun setFonts(vararg fonts: Int) = apply { this.customFonts = fonts.toList() }
+
+    /**
+     * Sets the [StudioFont] items to display in the Fonts tab.
+     */
+    fun setStudioFonts(fonts: List<StudioFont>) = apply { this.customFonts = fonts.map { it.fontResId } }
+
+    /**
+     * Sets which studio tabs to enable.
+     */
+    fun setTabs(vararg tabs: StudioTab) = apply { this.enabledTabs = tabs.toSet() }
+
+    /**
+     * Sets which studio tabs to enable.
+     */
+    fun setTabs(tabs: Set<StudioTab>) = apply { this.enabledTabs = tabs }
+
+    /**
+     * Controls whether the top live preview pane is displayed inside the bottom sheet.
+     */
+    fun setShowPreviewPane(show: Boolean) = apply { this.showPreviewPane = show }
+
+    /**
+     * Sets a custom wallpaper background drawable for the preview canvas.
+     */
+    fun setBackgroundDrawable(drawable: Drawable?) = apply { this.backgroundDrawable = drawable }
+
+    /**
+     * Sets a custom wallpaper background drawable resource ID for the preview canvas.
+     */
+    fun setBackgroundRes(resId: Int?) = apply { this.backgroundDrawableRes = resId }
+
+    /**
+     * Sets a solid background color for the preview canvas.
+     */
+    fun setBackgroundColor(color: Int?) = apply { this.backgroundColorInt = color }
+
+    /**
+     * Sets monetization item lock provider.
+     */
+    fun setLockProvider(provider: ItemLockProvider?) = apply { this.lockProvider = provider }
+
+    /**
+     * Sets click interceptor callback for locked items, fonts, wallpapers, or studio tool tabs.
+     */
+    fun setOnLockedItemClickListener(listener: (LockableItem, unlock: () -> Unit) -> Unit) = apply {
+        this.lockedItemClickListener = listener
+    }
+
+    /**
+     * Sets callback invoked when typography changes are applied.
+     */
+    fun setStudioListener(listener: TextStudioListener) = apply { this.studioListener = listener }
+
+    /**
+     * Sets callback invoked when typography changes are applied.
+     */
+    fun setStudioListener(listener: (TextTypographyConfig) -> Unit) = apply {
+        this.studioListener = TextStudioListener { listener(it) }
+    }
+
+    /**
+     * Sets live preview callback invoked in real-time as the user tweaks sliders or selections.
+     */
+    fun setOnLivePreviewListener(listener: (TextTypographyConfig) -> Unit) = apply {
+        this.livePreviewListener = listener
+    }
+
+    /**
+     * Sets custom reset callback invoked when the user taps the Reset button.
+     * Return a new default [TextTypographyConfig] to immediately apply and render it.
+     */
+    fun setOnResetListener(listener: () -> TextTypographyConfig?) = apply {
+        this.resetListener = listener
+    }
+
+    /**
+     * Sets dismissal listener for the dialog.
+     */
+    fun setOnDismissListener(listener: () -> Unit) = apply { this.dismissListener = listener }
+
+    /**
+     * Convenience method to show the unified text studio dialog using Kotlin lambda callbacks.
+     */
+    fun show(
+        initialConfig: TextTypographyConfig = this.currentConfig,
+        previewText: String? = null,
+        fonts: List<Int>? = null,
+        enabledTabs: Set<StudioTab> = this.enabledTabs,
+        showPreviewPane: Boolean = this.showPreviewPane,
+        backgroundDrawable: Drawable? = this.backgroundDrawable,
+        backgroundDrawableRes: Int? = this.backgroundDrawableRes,
+        backgroundColorInt: Int? = this.backgroundColorInt,
+        onLivePreview: ((config: TextTypographyConfig) -> Unit)? = null,
+        onTypographyApplied: (config: TextTypographyConfig) -> Unit
+    ) {
+        this.initialConfig = initialConfig
+        this.currentConfig = initialConfig
+        if (previewText != null) this.samplePreviewText = previewText
+        if (fonts != null) this.customFonts = fonts
+        this.enabledTabs = enabledTabs
+        this.showPreviewPane = showPreviewPane
+        this.backgroundDrawable = backgroundDrawable
+        this.backgroundDrawableRes = backgroundDrawableRes
+        this.backgroundColorInt = backgroundColorInt
+        this.livePreviewListener = onLivePreview
+        this.studioListener = TextStudioListener { onTypographyApplied(it) }
+        showTextStudioDialog()
+    }
+
+    @SuppressLint("InflateParams", "SetTextI18n")
+    fun showTextStudioDialog() {
+        if (context is Activity && (context.isFinishing || context.isDestroyed)) {
+            return
+        }
+
+        val themedContext = DialogThemeHelper.getThemedContext(context)
+        val dialogView = LayoutInflater.from(themedContext).inflate(R.layout.dialog_text_studio, null)
+
+        val bottomSheet = BottomSheetDialog(themedContext)
+        bottomSheet.setContentView(dialogView)
+        dialogView.setBackgroundResource(R.drawable.bg_bottom_sheet)
+        bottomSheet.behavior.apply {
+            isFitToContents = true
+            skipCollapsed = true
+            isHideable = true
+            state = BottomSheetBehavior.STATE_EXPANDED
+        }
+        bottomSheet.window?.setDimAmount(0.35f)
+        bottomSheet.window?.setBackgroundDrawable(Color.TRANSPARENT.toDrawable())
+        bottomSheet.setOnShowListener { dialog ->
+            val d = dialog as? BottomSheetDialog
+            val bottomSheetInternal = d?.findViewById<android.widget.FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
+            bottomSheetInternal?.background = null
+            bottomSheetInternal?.setBackgroundColor(Color.TRANSPARENT)
+        }
+
+        val accentColor = customAccentColor ?: DialogThemeHelper.resolveThemeAccentColor(themedContext)
+        val accentList = ColorStateList.valueOf(accentColor)
+        val onAccentColor = if (StudioPalette.isDarkColor(accentColor)) Color.WHITE else "#1E1B4B".toColorInt()
+
+        bottomSheet.setOnDismissListener {
+            if (currentConfig != initialConfig) {
+                studioListener?.onTypographyApplied(currentConfig)
+            }
+            dismissListener?.invoke()
+        }
+
+        val dragHandle = dialogView.findViewById<View>(R.id.dragHandle)
+        dragHandle?.visibility = View.VISIBLE
+
+        val btnClose = dialogView.findViewById<ImageButton>(R.id.btnClose)
+        val btnReset = dialogView.findViewById<TextView>(R.id.btnStudioReset)
+        btnReset?.setTextColor("#EF4444".toColorInt())
+
+        val cardPreview = dialogView.findViewById<CardView>(R.id.cardStudioPreview)
+        val ivPreviewBg = dialogView.findViewById<ImageView>(R.id.ivStudioPreviewBg)
+        val btnCanvasToggle = dialogView.findViewById<ImageView>(R.id.btnStudioCanvasToggle)
+        val tvPreview = dialogView.findViewById<TextView>(R.id.tvStudioPreview)
+        val hsvStudioTabs = dialogView.findViewById<android.widget.HorizontalScrollView>(R.id.hsvStudioTabs)
+
+        if (!showPreviewPane) {
+            cardPreview?.visibility = View.GONE
+        }
+
+        // Apply Host Background if provided
+        var hasCustomBg = false
+        if (backgroundDrawable != null) {
+            ivPreviewBg?.setImageDrawable(backgroundDrawable)
+            ivPreviewBg?.visibility = View.VISIBLE
+            btnCanvasToggle?.visibility = View.GONE
+            hasCustomBg = true
+        } else if (backgroundDrawableRes != null) {
+            ivPreviewBg?.setImageResource(backgroundDrawableRes!!)
+            ivPreviewBg?.visibility = View.VISIBLE
+            btnCanvasToggle?.visibility = View.GONE
+            hasCustomBg = true
+        } else if (backgroundColorInt != null) {
+            cardPreview?.setCardBackgroundColor(backgroundColorInt!!)
+            ivPreviewBg?.visibility = View.GONE
+            btnCanvasToggle?.visibility = View.GONE
+            hasCustomBg = true
+        }
+
+        // Canvas Contrast Mode Toggle (0: Dark Slate, 1: Light Slate, 2: Warm Parchment)
+        val canvasColors = listOf("#0F172A".toColorInt(), "#F1F5F9".toColorInt(), "#FEF3C7".toColorInt())
+        var canvasMode = if (StudioPalette.isDarkColor(currentConfig.textColor)) 1 else 0
+
+        fun updateCanvasMode() {
+            if (!hasCustomBg) {
+                cardPreview?.setCardBackgroundColor(canvasColors[canvasMode])
+                val isDarkCanvas = StudioPalette.isDarkColor(canvasColors[canvasMode])
+                if (isDarkCanvas) {
+                    btnCanvasToggle?.backgroundTintList = ColorStateList.valueOf("#33FFFFFF".toColorInt())
+                    btnCanvasToggle?.imageTintList = ColorStateList.valueOf(Color.WHITE)
+                } else {
+                    btnCanvasToggle?.backgroundTintList = ColorStateList.valueOf("#1F000000".toColorInt())
+                    btnCanvasToggle?.imageTintList = ColorStateList.valueOf("#1E293B".toColorInt())
+                }
+            }
+        }
+        if (!hasCustomBg) {
+            updateCanvasMode()
+            btnCanvasToggle?.setOnClickListener {
+                canvasMode = (canvasMode + 1) % canvasColors.size
+                updateCanvasMode()
+            }
+        }
+
+        // Tab Container Views
+        val containerFont = dialogView.findViewById<View>(R.id.containerTabFont)
+        val containerColor = dialogView.findViewById<View>(R.id.containerTabColor)
+        val containerFormat = dialogView.findViewById<View>(R.id.containerTabFormat)
+        val containerEffects = dialogView.findViewById<View>(R.id.containerTabEffects)
+
+        // Tab Text Views
+        val tabFont = dialogView.findViewById<TextView>(R.id.tabFont)
+        val tabColor = dialogView.findViewById<TextView>(R.id.tabColor)
+        val tabFormat = dialogView.findViewById<TextView>(R.id.tabFormat)
+        val tabEffects = dialogView.findViewById<TextView>(R.id.tabEffects)
+
+        // Badge Dots
+        val dotFont = dialogView.findViewById<View>(R.id.dotFontBadge)
+        val dotColor = dialogView.findViewById<View>(R.id.dotColorBadge)
+        val dotFormat = dialogView.findViewById<View>(R.id.dotFormatBadge)
+        val dotEffects = dialogView.findViewById<View>(R.id.dotEffectsBadge)
+
+        // Content Views
+        val rvFonts = dialogView.findViewById<RecyclerView>(R.id.rvStudioFonts)
+        val viewColor = dialogView.findViewById<View>(R.id.viewStudioColor)
+        val viewFormat = dialogView.findViewById<View>(R.id.viewStudioFormat)
+        val viewEffects = dialogView.findViewById<View>(R.id.viewStudioEffects)
+
+        // Update active dot badges
+        fun updateActiveTabBadges() {
+            dotFont?.visibility = if (currentConfig.fontResId != null) View.VISIBLE else View.GONE
+            dotColor?.visibility = if (currentConfig.textColor != Color.WHITE) View.VISIBLE else View.GONE
+            dotFormat?.visibility = if (
+                currentConfig.textSizeSp != 20f ||
+                currentConfig.alignment != TextAlignment.CENTER ||
+                currentConfig.effectConfig.isBold ||
+                currentConfig.effectConfig.isItalic ||
+                currentConfig.effectConfig.isUnderline ||
+                currentConfig.effectConfig.isAllCaps ||
+                currentConfig.effectConfig.letterSpacing > 0f ||
+                currentConfig.effectConfig.lineSpacingMultiplier != 1.0f
+            ) View.VISIBLE else View.GONE
+            dotEffects?.visibility = if (
+                (currentConfig.strokeConfig.isEnabled && currentConfig.strokeConfig.strokeWidthDp > 0) ||
+                currentConfig.effectConfig.shadowRadius > 0 ||
+                (currentConfig.highlightConfig.isEnabled && Color.alpha(currentConfig.highlightConfig.backgroundColor) > 0)
+            ) View.VISIBLE else View.GONE
+        }
+
+        // Initialize Adapters
+        val fontAdapter = FontStyleAdapter(themedContext).apply { setAccentColor(accentColor) }
+        val colorAdapter = ColorAdapter().apply { setAccentColor(accentColor) }
+        val strokeColorAdapter = ColorSwatchAdapter(includeNoneOption = false).apply { setAccentColor(accentColor) }
+        val shadowColorAdapter = ColorSwatchAdapter(includeNoneOption = false).apply { setAccentColor(accentColor) }
+        val ribbonColorAdapter = ColorSwatchAdapter(includeNoneOption = true).apply { setAccentColor(accentColor) }
+
+        fun refreshAllAdapters() {
+            fontAdapter.notifyItemRangeChanged(0, fontAdapter.itemCount)
+            colorAdapter.notifyItemRangeChanged(0, colorAdapter.itemCount)
+            strokeColorAdapter.notifyItemRangeChanged(0, strokeColorAdapter.itemCount)
+            shadowColorAdapter.notifyItemRangeChanged(0, shadowColorAdapter.itemCount)
+            ribbonColorAdapter.notifyItemRangeChanged(0, ribbonColorAdapter.itemCount)
+        }
+
+        // Tab structure: (StudioTab, ContainerView, TabTextView, ContentView)
+        data class TabItem(val tab: StudioTab, val container: View, val tabBtn: TextView, val contentView: View)
+
+        val tabItems = listOf(
+            TabItem(StudioTab.FONT, containerFont, tabFont, rvFonts),
+            TabItem(StudioTab.COLOR, containerColor, tabColor, viewColor),
+            TabItem(StudioTab.FORMAT, containerFormat, tabFormat, viewFormat),
+            TabItem(StudioTab.EFFECTS, containerEffects, tabEffects, viewEffects)
+        )
+
+        // Filter and show only enabled tabs
+        tabItems.forEach { item ->
+            item.container.visibility = if (enabledTabs.contains(item.tab)) View.VISIBLE else View.GONE
+            item.contentView.visibility = View.GONE
+        }
+
+        val activeEnabledItems = tabItems.filter { enabledTabs.contains(it.tab) }
+
+        val tvTitle = dialogView.findViewById<TextView>(R.id.tvStudioTitle)
+        val resolvedTitle = customTitle ?: when {
+            activeEnabledItems.size == 1 -> when (activeEnabledItems.first().tab) {
+                StudioTab.FONT -> "Choose Font"
+                StudioTab.COLOR -> "Choose Color"
+                StudioTab.FORMAT -> "Text Format"
+                StudioTab.EFFECTS -> "Text Effects"
+            }
+            else -> "Text Studio"
+        }
+        tvTitle?.text = resolvedTitle
+
+        // If only 1 tab is enabled, hide the tab bar / chips completely!
+        if (activeEnabledItems.size <= 1) {
+            hsvStudioTabs?.visibility = View.GONE
+        } else {
+            hsvStudioTabs?.visibility = View.VISIBLE
+        }
+
+        val containerContent = dialogView.findViewById<android.widget.FrameLayout>(R.id.containerStudioContent)
+        if (activeEnabledItems.size == 1 && activeEnabledItems.first().tab == StudioTab.FONT && (customFonts?.size ?: 0) <= 4) {
+            containerContent?.layoutParams?.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+
+        rvFonts.isNestedScrollingEnabled = true
+        viewFormat.isNestedScrollingEnabled = true
+        viewEffects.isNestedScrollingEnabled = true
+
+        val unselectedTabBg = ContextCompat.getColor(themedContext, R.color.studio_chip_bg)
+        val unselectedTabTextColor = ContextCompat.getColor(themedContext, R.color.studio_chip_text)
+
+        fun switchTab(activeTabBtn: TextView, activeContentView: View, targetTab: StudioTab? = null) {
+            if (targetTab != null && lockProvider?.isTabLocked(targetTab) == true) {
+                lockedItemClickListener?.invoke(LockableItem.StudioFeatureTab(targetTab)) {
+                    refreshAllAdapters()
+                    switchTab(activeTabBtn, activeContentView, null)
+                }
+                return
+            }
+
+            tabItems.forEach { item ->
+                val isSelected = (item.tabBtn == activeTabBtn)
+                if (isSelected) {
+                    item.tabBtn.backgroundTintList = accentList
+                    item.tabBtn.setTextColor(onAccentColor)
+                    item.tabBtn.setTypeface(null, Typeface.BOLD)
+                } else {
+                    item.tabBtn.backgroundTintList = ColorStateList.valueOf(unselectedTabBg)
+                    item.tabBtn.setTextColor(unselectedTabTextColor)
+                    item.tabBtn.setTypeface(null, Typeface.NORMAL)
+                }
+                item.tabBtn.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
+                item.contentView.visibility = if (item.contentView == activeContentView) View.VISIBLE else View.GONE
+            }
+
+            hsvStudioTabs?.post {
+                val scrollX = activeTabBtn.left - ((hsvStudioTabs.width - activeTabBtn.width) / 2)
+                hsvStudioTabs.smoothScrollTo(scrollX.coerceAtLeast(0), 0)
+            }
+        }
+
+        activeEnabledItems.forEach { item ->
+            item.tabBtn.setOnClickListener { switchTab(item.tabBtn, item.contentView, item.tab) }
+        }
+
+        // Initially select first enabled tab
+        if (activeEnabledItems.isNotEmpty()) {
+            val first = activeEnabledItems.first()
+            switchTab(first.tabBtn, first.contentView)
+        }
+
+        // Live preview renderer
+        fun renderPreview() {
+            if (showPreviewPane && tvPreview != null) {
+                val textToDisplay = samplePreviewText ?: "Sample Quote / نمونہ کلام"
+                val effect = currentConfig.effectConfig
+
+                val finalText = if (effect.isAllCaps) textToDisplay.uppercase() else textToDisplay
+                if (effect.isUnderline) {
+                    val spannable = SpannableString(finalText)
+                    spannable.setSpan(UnderlineSpan(), 0, spannable.length, 0)
+                    tvPreview.text = spannable
+                } else {
+                    tvPreview.text = finalText
+                }
+                currentConfig.applyTo(tvPreview)
+            }
+
+            updateActiveTabBadges()
+            livePreviewListener?.invoke(currentConfig)
+        }
+
+        if (!samplePreviewText.isNullOrEmpty() && tvPreview != null) {
+            tvPreview.text = samplePreviewText
+        }
+        renderPreview()
+
+        // 1. Setup Fonts RecyclerView (Default first tab)
+        rvFonts.layoutManager = GridLayoutManager(themedContext, 2)
+        rvFonts.adapter = fontAdapter
+        val effectiveFonts = if (!customFonts.isNullOrEmpty()) {
+            customFonts!!
+        } else {
+            val injected = DesignStudio.injectedFonts.map { it.fontResId }.filter { it != 0 }
+            if (injected.isNotEmpty()) injected else listOf(0)
+        }.distinct()
+        fontAdapter.setFonts(effectiveFonts)
+        fontAdapter.setLockProvider(lockProvider)
+        lockedItemClickListener?.let { listener ->
+            fontAdapter.setOnLockedItemClickListener { lockedFont, unlock ->
+                listener(lockedFont) {
+                    refreshAllAdapters()
+                    unlock()
+                }
+            }
+        }
+        fontAdapter.setPreviewText(samplePreviewText)
+        fontAdapter.setSelectedFont(currentConfig.fontResId)
+        fontAdapter.setOnFontClickListener { fontResId ->
+            currentConfig = currentConfig.copy(fontResId = fontResId)
+            renderPreview()
+        }
+
+        // 2. Setup Color Tab (Curated Color Palettes)
+        val rvColors = dialogView.findViewById<RecyclerView>(R.id.rvStudioColors)
+        rvColors.layoutManager = GridLayoutManager(themedContext, 6)
+        rvColors.adapter = colorAdapter
+        colorAdapter.setColors(StudioPalette.ALL_CURATED)
+        colorAdapter.setSelectedColor(currentConfig.textColor)
+        colorAdapter.setLockProvider(lockProvider)
+        lockedItemClickListener?.let { listener ->
+            colorAdapter.setOnLockedItemClickListener { lockedColor, unlock ->
+                listener(lockedColor) {
+                    refreshAllAdapters()
+                    unlock()
+                }
+            }
+        }
+        colorAdapter.setOnItemClickListener { color ->
+            currentConfig = currentConfig.copy(textColor = color)
+            renderPreview()
+        }
+
+        val containerColorChips = dialogView.findViewById<LinearLayout>(R.id.containerStudioColorChips)
+        setupPaletteCategoryChips(themedContext, containerColorChips, accentList, onAccentColor) { colors ->
+            colorAdapter.setColors(colors)
+        }
+
+        // 3. Setup Format View (Size & Alignment)
+        val sbSize = dialogView.findViewById<SeekBar>(R.id.sbStudioTextSize)
+        val tvSizeVal = dialogView.findViewById<TextView>(R.id.tvStudioTextSizeVal)
+        val tgAlignment = dialogView.findViewById<MaterialButtonToggleGroup>(R.id.tgStudioAlignment)
+        val btnLeft = dialogView.findViewById<Button>(R.id.btnStudioAlignLeft)
+        val btnCenter = dialogView.findViewById<Button>(R.id.btnStudioAlignCenter)
+        val btnRight = dialogView.findViewById<Button>(R.id.btnStudioAlignRight)
+
+        val btnBold = dialogView.findViewById<Button>(R.id.btnStudioBold)
+        val btnItalic = dialogView.findViewById<Button>(R.id.btnStudioItalic)
+        val btnUnderline = dialogView.findViewById<Button>(R.id.btnStudioUnderline)
+        val btnCaps = dialogView.findViewById<Button>(R.id.btnStudioCaps)
+
+        fun updateStyleButtonsState() {
+            val eff = currentConfig.effectConfig
+            fun styleBtn(btn: Button?, active: Boolean) {
+                if (btn == null) return
+                val mb = btn as? MaterialButton
+                if (active) {
+                    btn.backgroundTintList = accentList
+                    btn.setTextColor(onAccentColor)
+                    mb?.strokeWidth = 0
+                } else {
+                    btn.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(themedContext, R.color.studio_chip_bg))
+                    btn.setTextColor(ContextCompat.getColor(themedContext, R.color.studio_chip_text))
+                    mb?.strokeWidth = (1f * themedContext.resources.displayMetrics.density).toInt()
+                    mb?.strokeColor = ColorStateList.valueOf(ContextCompat.getColor(themedContext, R.color.studio_border))
+                }
+            }
+            styleBtn(btnBold, eff.isBold)
+            styleBtn(btnItalic, eff.isItalic)
+            styleBtn(btnUnderline, eff.isUnderline)
+            styleBtn(btnCaps, eff.isAllCaps)
+        }
+
+        fun updateAlignmentToggle(alignment: TextAlignment) {
+            val checkedId = when (alignment) {
+                TextAlignment.LEFT -> R.id.btnStudioAlignLeft
+                TextAlignment.CENTER -> R.id.btnStudioAlignCenter
+                TextAlignment.RIGHT -> R.id.btnStudioAlignRight
+            }
+            tgAlignment?.check(checkedId)
+            listOf(
+                btnLeft to (checkedId == R.id.btnStudioAlignLeft),
+                btnCenter to (checkedId == R.id.btnStudioAlignCenter),
+                btnRight to (checkedId == R.id.btnStudioAlignRight)
+            ).forEach { (b, isChecked) ->
+                val mb = b as? MaterialButton
+                if (isChecked) {
+                    mb?.backgroundTintList = accentList
+                    mb?.iconTint = ColorStateList.valueOf(onAccentColor)
+                    mb?.strokeWidth = 0
+                } else {
+                    mb?.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(themedContext, R.color.studio_chip_bg))
+                    mb?.iconTint = ColorStateList.valueOf(ContextCompat.getColor(themedContext, R.color.studio_chip_text))
+                    mb?.strokeWidth = (1f * themedContext.resources.displayMetrics.density).toInt()
+                    mb?.strokeColor = ColorStateList.valueOf(ContextCompat.getColor(themedContext, R.color.studio_border))
+                }
+            }
+        }
+
+        btnBold?.setOnClickListener {
+            val eff = currentConfig.effectConfig
+            currentConfig = currentConfig.copy(effectConfig = eff.copy(isBold = !eff.isBold))
+            updateStyleButtonsState()
+            renderPreview()
+        }
+        btnItalic?.setOnClickListener {
+            val eff = currentConfig.effectConfig
+            currentConfig = currentConfig.copy(effectConfig = eff.copy(isItalic = !eff.isItalic))
+            updateStyleButtonsState()
+            renderPreview()
+        }
+        btnUnderline?.setOnClickListener {
+            val eff = currentConfig.effectConfig
+            currentConfig = currentConfig.copy(effectConfig = eff.copy(isUnderline = !eff.isUnderline))
+            updateStyleButtonsState()
+            renderPreview()
+        }
+        btnCaps?.setOnClickListener {
+            val eff = currentConfig.effectConfig
+            currentConfig = currentConfig.copy(effectConfig = eff.copy(isAllCaps = !eff.isAllCaps))
+            updateStyleButtonsState()
+            renderPreview()
+        }
+
+        updateStyleButtonsState()
+        updateAlignmentToggle(currentConfig.alignment)
+
+        sbSize.progressTintList = accentList
+        sbSize.thumbTintList = accentList
+        sbSize.progress = (currentConfig.textSizeSp - 12f).coerceAtLeast(0f).toInt()
+        tvSizeVal.text = "${currentConfig.textSizeSp.toInt()}sp"
+
+        sbSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                val size = 12f + progress
+                currentConfig = currentConfig.copy(textSizeSp = size)
+                tvSizeVal.text = "${size.toInt()}sp"
+                renderPreview()
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        btnLeft?.setOnClickListener {
+            currentConfig = currentConfig.copy(alignment = TextAlignment.LEFT)
+            updateAlignmentToggle(TextAlignment.LEFT)
+            renderPreview()
+        }
+        btnCenter?.setOnClickListener {
+            currentConfig = currentConfig.copy(alignment = TextAlignment.CENTER)
+            updateAlignmentToggle(TextAlignment.CENTER)
+            renderPreview()
+        }
+        btnRight?.setOnClickListener {
+            currentConfig = currentConfig.copy(alignment = TextAlignment.RIGHT)
+            updateAlignmentToggle(TextAlignment.RIGHT)
+            renderPreview()
+        }
+
+        // Letter Spacing & Line Spacing
+        val sbLetterSpacing = dialogView.findViewById<SeekBar>(R.id.sbStudioLetterSpacing)
+        val tvLetterSpacingVal = dialogView.findViewById<TextView>(R.id.tvStudioLetterSpacingVal)
+        val sbLineSpacing = dialogView.findViewById<SeekBar>(R.id.sbStudioLineSpacing)
+        val tvLineSpacingVal = dialogView.findViewById<TextView>(R.id.tvStudioLineSpacingVal)
+
+        sbLetterSpacing?.progressTintList = accentList
+        sbLetterSpacing?.thumbTintList = accentList
+        sbLetterSpacing?.progress = (currentConfig.effectConfig.letterSpacing * 100).toInt().coerceIn(0, 30)
+        tvLetterSpacingVal?.text = String.format(Locale.US, "%.2f", currentConfig.effectConfig.letterSpacing)
+        sbLetterSpacing?.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                val ls = progress / 100f
+                currentConfig = currentConfig.copy(
+                    effectConfig = currentConfig.effectConfig.copy(letterSpacing = ls)
+                )
+                tvLetterSpacingVal?.text = String.format(Locale.US, "%.2f", ls)
+                renderPreview()
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        sbLineSpacing?.progressTintList = accentList
+        sbLineSpacing?.thumbTintList = accentList
+        sbLineSpacing?.progress = ((currentConfig.effectConfig.lineSpacingMultiplier - 0.8f) * 10).toInt().coerceIn(0, 20)
+        tvLineSpacingVal?.text = String.format(Locale.US, "%.1fx", currentConfig.effectConfig.lineSpacingMultiplier)
+        sbLineSpacing?.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                val mult = 0.8f + (progress / 10f)
+                currentConfig = currentConfig.copy(
+                    effectConfig = currentConfig.effectConfig.copy(lineSpacingMultiplier = mult)
+                )
+                tvLineSpacingVal?.text = String.format(Locale.US, "%.1fx", mult)
+                renderPreview()
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        // 4. Setup Stroke View
+        val sbStroke = dialogView.findViewById<SeekBar>(R.id.sbStudioStroke)
+        val tvStrokeVal = dialogView.findViewById<TextView>(R.id.tvStudioStrokeVal)
+        val rvStrokeColors = dialogView.findViewById<RecyclerView>(R.id.rvStudioStrokeColors)
+
+        sbStroke.progressTintList = accentList
+        sbStroke.thumbTintList = accentList
+        sbStroke.progress = currentConfig.strokeConfig.strokeWidthDp.toInt()
+        tvStrokeVal.text = "${currentConfig.strokeConfig.strokeWidthDp.toInt()}dp"
+        sbStroke.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                val strokeColor = if (progress > 0 && (currentConfig.strokeConfig.strokeColor == Color.TRANSPARENT || currentConfig.strokeConfig.strokeColor == 0)) {
+                    Color.BLACK
+                } else {
+                    currentConfig.strokeConfig.strokeColor
+                }
+                currentConfig = currentConfig.copy(
+                    strokeConfig = currentConfig.strokeConfig.copy(
+                        strokeWidthDp = progress.toFloat(),
+                        strokeColor = strokeColor,
+                        isEnabled = progress > 0
+                    )
+                )
+                if (progress > 0) {
+                    strokeColorAdapter.setSelectedColor(strokeColor)
+                }
+                tvStrokeVal.text = "${progress}dp"
+                renderPreview()
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        rvStrokeColors.layoutManager = LinearLayoutManager(themedContext, LinearLayoutManager.HORIZONTAL, false)
+        rvStrokeColors.adapter = strokeColorAdapter
+        strokeColorAdapter.setColors(StudioPalette.ALL_CURATED)
+        strokeColorAdapter.setSelectedColor(currentConfig.strokeConfig.strokeColor)
+        strokeColorAdapter.setLockProvider(lockProvider)
+        lockedItemClickListener?.let { listener ->
+            strokeColorAdapter.setOnLockedItemClickListener { lockedColor, unlock ->
+                listener(lockedColor) {
+                    refreshAllAdapters()
+                    unlock()
+                }
+            }
+        }
+        strokeColorAdapter.setOnSwatchClickListener { color, _ ->
+            val strokeWidth = if (currentConfig.strokeConfig.strokeWidthDp <= 0f) 4f else currentConfig.strokeConfig.strokeWidthDp
+            currentConfig = currentConfig.copy(
+                strokeConfig = currentConfig.strokeConfig.copy(
+                    strokeColor = color,
+                    strokeWidthDp = strokeWidth,
+                    isEnabled = true
+                )
+            )
+            sbStroke.progress = strokeWidth.toInt()
+            tvStrokeVal.text = "${strokeWidth.toInt()}dp"
+            renderPreview()
+        }
+
+        val containerStrokeChips = dialogView.findViewById<LinearLayout>(R.id.containerStudioStrokeChips)
+        setupPaletteCategoryChips(themedContext, containerStrokeChips, accentList, onAccentColor) { colors ->
+            strokeColorAdapter.setColors(colors)
+        }
+
+        // 5. Setup Effects View
+        val sbShadow = dialogView.findViewById<SeekBar>(R.id.sbStudioShadow)
+        val tvShadowVal = dialogView.findViewById<TextView>(R.id.tvStudioShadowValue)
+        val rvShadowColors = dialogView.findViewById<RecyclerView>(R.id.rvStudioShadowColors)
+
+        sbShadow.progressTintList = accentList
+        sbShadow.thumbTintList = accentList
+        sbShadow.progress = currentConfig.effectConfig.shadowRadius.toInt()
+        tvShadowVal.text = "${currentConfig.effectConfig.shadowRadius.toInt()}dp"
+        sbShadow.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                val eff = currentConfig.effectConfig
+                val shadowColor = if (progress > 0 && (eff.shadowColor == Color.TRANSPARENT || eff.shadowColor == 0)) {
+                    "#99000000".toColorInt()
+                } else {
+                    eff.shadowColor
+                }
+                currentConfig = currentConfig.copy(
+                    effectConfig = eff.copy(
+                        shadowRadius = progress.toFloat(),
+                        shadowColor = shadowColor
+                    )
+                )
+                if (progress > 0) {
+                    shadowColorAdapter.setSelectedColor(shadowColor)
+                }
+                tvShadowVal.text = "${progress}dp"
+                renderPreview()
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        rvShadowColors.layoutManager = LinearLayoutManager(themedContext, LinearLayoutManager.HORIZONTAL, false)
+        rvShadowColors.adapter = shadowColorAdapter
+        shadowColorAdapter.setColors(StudioPalette.ALL_CURATED)
+        shadowColorAdapter.setSelectedColor(currentConfig.effectConfig.shadowColor)
+        shadowColorAdapter.setLockProvider(lockProvider)
+        lockedItemClickListener?.let { listener ->
+            shadowColorAdapter.setOnLockedItemClickListener { lockedColor, unlock ->
+                listener(lockedColor) {
+                    refreshAllAdapters()
+                    unlock()
+                }
+            }
+        }
+        shadowColorAdapter.setOnSwatchClickListener { color, _ ->
+            val eff = currentConfig.effectConfig
+            val radius = if (eff.shadowRadius <= 0f) 6f else eff.shadowRadius
+            currentConfig = currentConfig.copy(
+                effectConfig = eff.copy(
+                    shadowColor = color,
+                    shadowRadius = radius
+                )
+            )
+            sbShadow.progress = radius.toInt()
+            tvShadowVal.text = "${radius.toInt()}dp"
+            renderPreview()
+        }
+
+        // 6. Setup Ribbon View
+        val sbRadius = dialogView.findViewById<SeekBar>(R.id.sbStudioRadius)
+        val tvRadiusVal = dialogView.findViewById<TextView>(R.id.tvStudioRadiusVal)
+        val rvRibbonColors = dialogView.findViewById<RecyclerView>(R.id.rvStudioRibbonColors)
+
+        sbRadius.progressTintList = accentList
+        sbRadius.thumbTintList = accentList
+        sbRadius.progress = currentConfig.highlightConfig.cornerRadiusDp.toInt()
+        tvRadiusVal.text = "${currentConfig.highlightConfig.cornerRadiusDp.toInt()}dp"
+        sbRadius.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                val hl = currentConfig.highlightConfig
+                val bgColor = if (!hl.isEnabled || hl.backgroundColor == Color.TRANSPARENT || Color.alpha(hl.backgroundColor) == 0) {
+                    "#80000000".toColorInt()
+                } else {
+                    hl.backgroundColor
+                }
+                currentConfig = currentConfig.copy(
+                    highlightConfig = hl.copy(
+                        cornerRadiusDp = progress.toFloat(),
+                        backgroundColor = bgColor,
+                        isEnabled = true
+                    )
+                )
+                ribbonColorAdapter.setSelectedColor(bgColor, isNone = false)
+                tvRadiusVal.text = "${progress}dp"
+                renderPreview()
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        rvRibbonColors.layoutManager = LinearLayoutManager(themedContext, LinearLayoutManager.HORIZONTAL, false)
+        rvRibbonColors.adapter = ribbonColorAdapter
+        ribbonColorAdapter.setColors(StudioPalette.ALL_CURATED)
+        ribbonColorAdapter.setLockProvider(lockProvider)
+        lockedItemClickListener?.let { listener ->
+            ribbonColorAdapter.setOnLockedItemClickListener { lockedColor, unlock ->
+                listener(lockedColor) {
+                    refreshAllAdapters()
+                    unlock()
+                }
+            }
+        }
+        ribbonColorAdapter.setSelectedColor(
+            if (currentConfig.highlightConfig.isEnabled) currentConfig.highlightConfig.backgroundColor else null,
+            isNone = !currentConfig.highlightConfig.isEnabled
+        )
+        ribbonColorAdapter.setOnSwatchClickListener { color, isNone ->
+            currentConfig = currentConfig.copy(
+                highlightConfig = currentConfig.highlightConfig.copy(
+                    backgroundColor = if (isNone) Color.TRANSPARENT else color,
+                    isEnabled = !isNone
+                )
+            )
+            renderPreview()
+        }
+
+        val containerRibbonChips = dialogView.findViewById<LinearLayout>(R.id.containerStudioRibbonChips)
+        setupPaletteCategoryChips(themedContext, containerRibbonChips, accentList, onAccentColor) { colors ->
+            ribbonColorAdapter.setColors(colors)
+        }
+
+        // 1-Tap Reset Handler
+        btnReset?.setOnClickListener {
+            val customReset = resetListener?.invoke()
+            currentConfig = customReset ?: initialConfig
+            fontAdapter.setSelectedFont(currentConfig.fontResId)
+            colorAdapter.setSelectedColor(currentConfig.textColor)
+            strokeColorAdapter.setSelectedColor(currentConfig.strokeConfig.strokeColor)
+            shadowColorAdapter.setSelectedColor(currentConfig.effectConfig.shadowColor)
+            ribbonColorAdapter.setSelectedColor(
+                if (currentConfig.highlightConfig.isEnabled) currentConfig.highlightConfig.backgroundColor else null,
+                isNone = !currentConfig.highlightConfig.isEnabled
+            )
+
+            sbSize.progress = (currentConfig.textSizeSp - 12f).coerceAtLeast(0f).toInt()
+            tvSizeVal.text = "${currentConfig.textSizeSp.toInt()}sp"
+            updateAlignmentToggle(currentConfig.alignment)
+            updateStyleButtonsState()
+
+            sbLetterSpacing?.progress = (currentConfig.effectConfig.letterSpacing * 100).toInt().coerceIn(0, 30)
+            tvLetterSpacingVal?.text = String.format(Locale.US, "%.2f", currentConfig.effectConfig.letterSpacing)
+            sbLineSpacing?.progress = ((currentConfig.effectConfig.lineSpacingMultiplier - 0.8f) * 10).toInt().coerceIn(0, 20)
+            tvLineSpacingVal?.text = String.format(Locale.US, "%.1fx", currentConfig.effectConfig.lineSpacingMultiplier)
+
+            sbStroke.progress = currentConfig.strokeConfig.strokeWidthDp.toInt()
+            tvStrokeVal.text = "${currentConfig.strokeConfig.strokeWidthDp.toInt()}dp"
+
+            sbShadow.progress = currentConfig.effectConfig.shadowRadius.toInt()
+            tvShadowVal.text = "${currentConfig.effectConfig.shadowRadius.toInt()}dp"
+
+            sbRadius.progress = currentConfig.highlightConfig.cornerRadiusDp.toInt()
+            tvRadiusVal.text = "${currentConfig.highlightConfig.cornerRadiusDp.toInt()}dp"
+
+            renderPreview()
+        }
+
+        btnClose.setOnClickListener {
+            bottomSheet.dismiss()
+        }
+
+        bottomSheet.show()
+    }
+
+    /**
+     * Fluent Builder for constructing and displaying a [TextStudioDialog].
+     */
+    class Builder(private val context: Context) {
+        private var config = TextTypographyConfig()
+        private var previewText: String? = null
+        private var fonts: List<Int>? = null
+        private var enabledTabs: Set<StudioTab> = StudioTab.DEFAULT
+        private var showPreviewPane: Boolean = true
+        private var backgroundDrawable: Drawable? = null
+        private var backgroundDrawableRes: Int? = null
+        private var backgroundColorInt: Int? = null
+        private var lockProvider: ItemLockProvider? = null
+        private var lockedItemClickListener: ((LockableItem, unlock: () -> Unit) -> Unit)? = null
+        private var listener: TextStudioListener? = null
+        private var livePreviewListener: ((TextTypographyConfig) -> Unit)? = null
+        private var resetListener: (() -> TextTypographyConfig?)? = null
+        private var dismissListener: (() -> Unit)? = null
+        private var accentColor: Int? = null
+        private var title: String? = null
+
+        /** Sets a custom header title for the dialog. */
+        fun setTitle(title: String?) = apply { this.title = title }
+
+        /** Sets a custom accent color for all sliders, active tabs, buttons, and badges. */
+        fun setAccentColor(@ColorInt color: Int) = apply { this.accentColor = color }
+
+        /** Sets a custom accent color resource for all sliders, active tabs, buttons, and badges. */
+        fun setAccentColorRes(@ColorRes resId: Int) = apply { this.accentColor = ContextCompat.getColor(context, resId) }
+
+        /** Sets the initial typography configuration. */
+        fun setConfig(config: TextTypographyConfig) = apply { this.config = config }
+
+        /** Sets custom preview sample text. */
+        fun setPreviewText(text: String?) = apply { this.previewText = text }
+
+        /** Sets the list of font resource IDs. */
+        fun setFonts(fonts: List<Int>) = apply { this.fonts = fonts }
+
+        /** Sets the font resource IDs. */
+        fun setFonts(vararg fonts: Int) = apply { this.fonts = fonts.toList() }
+
+        /** Sets the list of [StudioFont] instances. */
+        fun setStudioFonts(fonts: List<StudioFont>) = apply { this.fonts = fonts.map { it.fontResId } }
+
+        /** Sets enabled tabs. */
+        fun setTabs(vararg tabs: StudioTab) = apply { this.enabledTabs = tabs.toSet() }
+
+        /** Sets enabled tabs. */
+        fun setTabs(tabs: Set<StudioTab>) = apply { this.enabledTabs = tabs }
+
+        /** Controls visibility of the top in-dialog preview pane. */
+        fun setShowPreviewPane(show: Boolean) = apply { this.showPreviewPane = show }
+
+        /** Sets a background wallpaper drawable for the preview canvas. */
+        fun setBackgroundDrawable(drawable: Drawable?) = apply { this.backgroundDrawable = drawable }
+
+        /** Sets a background wallpaper drawable resource ID for the preview canvas. */
+        fun setBackgroundRes(resId: Int?) = apply { this.backgroundDrawableRes = resId }
+
+        /** Sets a background color for the preview canvas. */
+        fun setBackgroundColor(color: Int?) = apply { this.backgroundColorInt = color }
+
+        /** Sets monetization item lock provider. */
+        fun setLockProvider(provider: ItemLockProvider) = apply { this.lockProvider = provider }
+
+        /** Locks specified font resource IDs behind monetization. */
+        fun setLockedFonts(vararg fontResIds: Int) = apply {
+            val provider = (this.lockProvider as? DefaultItemLockProvider) ?: DefaultItemLockProvider().also { this.lockProvider = it }
+            provider.lockFonts(*fontResIds)
+        }
+
+        /** Locks specified font resource IDs behind monetization. */
+        fun setLockedFonts(fontResIds: Collection<Int>) = apply {
+            val provider = (this.lockProvider as? DefaultItemLockProvider) ?: DefaultItemLockProvider().also { this.lockProvider = it }
+            provider.lockFonts(fontResIds)
+        }
+
+        /** Locks specified color values behind monetization. */
+        fun setLockedColors(vararg colors: Int) = apply {
+            val provider = (this.lockProvider as? DefaultItemLockProvider) ?: DefaultItemLockProvider().also { this.lockProvider = it }
+            provider.lockColors(*colors)
+        }
+
+        /** Locks specified color values behind monetization. */
+        fun setLockedColors(colors: Collection<Int>) = apply {
+            val provider = (this.lockProvider as? DefaultItemLockProvider) ?: DefaultItemLockProvider().also { this.lockProvider = it }
+            provider.lockColors(colors)
+        }
+
+        /** Locks specified studio feature tabs behind monetization. */
+        fun setLockedTabs(vararg tabs: StudioTab) = apply {
+            val provider = (this.lockProvider as? DefaultItemLockProvider) ?: DefaultItemLockProvider().also { this.lockProvider = it }
+            provider.lockTabs(*tabs)
+        }
+
+        /** Locks specified studio feature tabs behind monetization. */
+        fun setLockedTabs(tabs: Collection<Int>) = apply {
+            val provider = (this.lockProvider as? DefaultItemLockProvider) ?: DefaultItemLockProvider().also { this.lockProvider = it }
+            provider.lockTabs(tabs.mapNotNull { StudioTab.entries.getOrNull(it) })
+        }
+
+        /** Sets click interceptor callback for locked items, fonts, wallpapers, or studio tool tabs. */
+        fun setOnLockedItemClicked(listener: (LockableItem, unlock: () -> Unit) -> Unit) = apply {
+            this.lockedItemClickListener = listener
+        }
+
+        /** Sets live preview callback invoked in real-time as sliders and selections change. */
+        fun setOnLivePreviewListener(listener: (TextTypographyConfig) -> Unit) = apply {
+            this.livePreviewListener = listener
+        }
+
+        /** Sets custom reset callback invoked when the user taps the Reset button. */
+        fun setOnResetListener(listener: () -> TextTypographyConfig?) = apply {
+            this.resetListener = listener
+        }
+
+        /** Receives the final typography configuration upon dialog completion. */
+        fun setOnTypographyApplied(listener: (TextTypographyConfig) -> Unit) = apply {
+            this.listener = TextStudioListener { listener(it) }
+        }
+
+        /** Sets dialog dismissal listener. */
+        fun setOnDismiss(listener: () -> Unit) = apply { this.dismissListener = listener }
+
+        /** Builds the [TextStudioBottomSheet] instance. */
+        fun build(): TextStudioBottomSheet {
+            val dialog = TextStudioBottomSheet(context)
+            dialog.setConfig(config)
+            dialog.setPreviewText(previewText)
+            fonts?.let { dialog.setFonts(it) }
+            dialog.setTabs(enabledTabs)
+            dialog.setShowPreviewPane(showPreviewPane)
+            dialog.setBackgroundDrawable(backgroundDrawable)
+            dialog.setBackgroundRes(backgroundDrawableRes)
+            dialog.setBackgroundColor(backgroundColorInt)
+            dialog.setLockProvider(lockProvider)
+            lockedItemClickListener?.let { dialog.setOnLockedItemClickListener(it) }
+            listener?.let { dialog.setStudioListener(it) }
+            livePreviewListener?.let { dialog.setOnLivePreviewListener(it) }
+            resetListener?.let { dialog.setOnResetListener(it) }
+            dismissListener?.let { dialog.setOnDismissListener(it) }
+            accentColor?.let { dialog.setAccentColor(it) }
+            title?.let { dialog.setTitle(it) }
+            return dialog
+        }
+
+        /** Builds and displays the [TextStudioBottomSheet]. */
+        fun show(onApplied: ((TextTypographyConfig) -> Unit)? = null): TextStudioBottomSheet {
+            val dialog = build()
+            if (onApplied != null) {
+                dialog.setStudioListener { onApplied(it) }
+            }
+            dialog.showTextStudioDialog()
+            return dialog
+        }
+    }
+}
+
+typealias TextStudioDialog = TextStudioBottomSheet
