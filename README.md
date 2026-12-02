@@ -46,20 +46,20 @@ DesignStudio replaces and merges **DialogHub** and **StudioHub** into a clean, m
 In your root `settings.gradle.kts`:
 ```kotlin
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories {
-        google()
-        mavenCentral()
-        maven { url = uri("https://jitpack.io") }
-    }
+  repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+  repositories {
+    google()
+    mavenCentral()
+    maven { url = uri("https://jitpack.io") }
+  }
 }
 ```
 
 ### 2. Add dependency
-In your app's `build.gradle.kts`:
+In your app's `build.gradle.kts` (check the JitPack badge above for the latest version):
 ```kotlin
 dependencies {
-    implementation("com.github.elytelabs:designstudio:1.0.0")
+  implementation("com.github.elytelabs:designstudio:<latest-version>")
 }
 ```
 
@@ -72,24 +72,24 @@ dependencies {
 ```kotlin
 // In your Activity
 DesignStudio.openStudio(this) {
-    quoteText = "The only true wisdom is in knowing you know nothing."
-    author = "Socrates"
-    category = "Philosophy"
-    watermarkText = "DesignStudio By Elyte Labs"
+  quoteText = "The only true wisdom is in knowing you know nothing."
+  author = "Socrates"
+  category = "Philosophy"
+  watermarkText = "DesignStudio By Elyte Labs"
 
-    // Pass your app's fonts & wallpapers (library ships zero bundled binary assets)
-    fonts = StudioFont.defaultFontCatalog + listOf(
-        StudioFont("poppins", "Poppins", fontResId = R.font.font_poppins)
-    )
-    wallpapers = listOf(R.drawable.wallpaper_1, R.drawable.wallpaper_2)
+  // Pass your app's fonts & wallpapers (library ships zero bundled binary assets)
+  fonts = StudioFont.defaultFontCatalog + listOf(
+    StudioFont("poppins", "Poppins", fontResId = R.font.font_poppins)
+  )
+  wallpapers = listOf(R.drawable.wallpaper_1, R.drawable.wallpaper_2)
 
-    // Optional: Pass monetization provider
-    lockProvider = myItemLockProvider
+  // Optional: Pass monetization provider
+  lockProvider = myItemLockProvider
 
-    // Optional: Callbacks
-    onExportFinished = { uri, isShare ->
-        Toast.makeText(this@MainActivity, "Card exported: $uri", Toast.LENGTH_SHORT).show()
-    }
+  // Optional: Callbacks
+  onExportFinished = { uri, isShare ->
+    Toast.makeText(this@MainActivity, "Card exported: $uri", Toast.LENGTH_SHORT).show()
+  }
 }
 ```
 
@@ -97,47 +97,47 @@ DesignStudio.openStudio(this) {
 
 ```kotlin
 TextStudioBottomSheet.Builder(this)
-    .setConfig(currentTypographyConfig)
-    .setPreviewText("Sample Quote / نمونہ کلام")
-    .setFonts(listOf(0, R.font.font_poppins, R.font.font_playfair)) // 0 = system default
-    .setBackgroundColor(currentBgColor) // Or setBackgroundRes(...) / setBackgroundDrawable(...)
-    // Optional: .setTabs(StudioTab.FONT) for single-tab picker mode
-    // Optional: .setAccentColor("#0D9488".toColorInt()) (omit to inherit app theme accent)
-    .setLockProvider(lockProvider)
-    .setOnLockedItemClicked { lockedItem, unlock ->
-        // Show reward ad / VIP prompt, then invoke unlock()
-    }
-    .setOnTypographyApplied { newConfig ->
-        currentTypographyConfig = newConfig
-        newConfig.applyTo(myTextView)
-    }
-    .setOnLivePreviewListener { liveConfig ->
-        liveConfig.applyTo(myTextView)
-    }
-    .show()
+  .setConfig(currentTypographyConfig)
+  .setPreviewText("Sample Quote / نمونہ کلام")
+  .setFonts(listOf(0, R.font.font_poppins, R.font.font_playfair)) // 0 = system default
+  .setBackgroundColor(currentBgColor) // Or setBackgroundRes(...) / setBackgroundDrawable(...)
+  // Optional: .setTabs(StudioTab.FONT) for single-tab picker mode
+  // Optional: .setAccentColor("#0D9488".toColorInt()) (omit to inherit app theme accent)
+  .setLockProvider(lockProvider)
+  .setOnLockedItemClicked { lockedItem, unlock ->
+    // Show reward ad / VIP prompt, then invoke unlock()
+  }
+  .setOnTypographyApplied { newConfig ->
+    currentTypographyConfig = newConfig
+    newConfig.applyTo(myTextView)
+  }
+  .setOnLivePreviewListener { liveConfig ->
+    liveConfig.applyTo(myTextView)
+  }
+  .show()
 ```
 
 ### 3. Launch Wallpaper & Background Picker
 
 ```kotlin
 ImagePickerBottomSheet.Builder(this)
-    .setBackgrounds(listOf(R.drawable.wallpaper_1, R.drawable.wallpaper_2)) // Pass your app's wallpapers
-    .setSelectedBackground(currentBgResId)
-    .setSelectedColor(currentBgColor)
-    .setLockProvider(lockProvider)
-    .setOnLockedItemClicked { lockedItem, unlock ->
-        // Handle locked wallpaper / color
-    }
-    .setEnableGalleryPick(true) {
-        galleryLauncher.launch("image/*") // Optional: device photo picker
-    }
-    .setOnImageSelected { resId ->
-        myCardView.setImageResource(resId)
-    }
-    .setOnColorSelected { colorInt ->
-        myCardView.setBackgroundColor(colorInt)
-    }
-    .show()
+  .setBackgrounds(listOf(R.drawable.wallpaper_1, R.drawable.wallpaper_2)) // Pass your app's wallpapers
+  .setSelectedBackground(currentBgResId)
+  .setSelectedColor(currentBgColor)
+  .setLockProvider(lockProvider)
+  .setOnLockedItemClicked { lockedItem, unlock ->
+    // Handle locked wallpaper / color
+  }
+  .setEnableGalleryPick(true) {
+    galleryLauncher.launch("image/*") // Optional: device photo picker
+  }
+  .setOnImageSelected { resId ->
+    myCardView.setImageResource(resId)
+  }
+  .setOnColorSelected { colorInt ->
+    myCardView.setBackgroundColor(colorInt)
+  }
+  .show()
 ```
 
 ---
@@ -151,7 +151,7 @@ val passManager = TimedPassManager(context)
 
 // Check if VIP pass is active
 if (passManager.isPassActive()) {
-    val remaining = passManager.getRemainingFormatted() // e.g. "11h 45m"
+  val remaining = passManager.getRemainingFormatted() // e.g. "11h 45m"
 }
 
 // Grant 12 hours VIP pass after rewarded ad

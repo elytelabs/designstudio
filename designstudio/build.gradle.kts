@@ -57,9 +57,11 @@ afterEvaluate {
     publishing {
         publications {
             register<MavenPublication>("release") {
-                groupId = "com.github.elytelabs"
+                groupId = (findProperty("group") as? String)?.takeIf { it.isNotBlank() && it != "unspecified" }
+                    ?: "com.github.elytelabs"
                 artifactId = "designstudio"
-                version = "1.0.0"
+                version = (findProperty("version") as? String)?.takeIf { it.isNotBlank() && it != "unspecified" }
+                    ?: "1.0.1"
                 from(components["release"])
 
                 pom {
