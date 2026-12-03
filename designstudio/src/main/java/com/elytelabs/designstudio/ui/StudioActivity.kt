@@ -69,9 +69,9 @@ class StudioActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         DesignStudio.onActivityCreated?.invoke(this)
         super.onCreate(savedInstanceState)
-        EdgeToEdgeHelper.configureSystemBars(this)
         binding = ActivityStudioBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        EdgeToEdgeHelper.configureSystemBars(this)
 
         EdgeToEdgeHelper.applyTopInsets(binding.toolbar)
         EdgeToEdgeHelper.applyBottomInsets(binding.bottomControlsContainer)

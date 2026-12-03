@@ -61,7 +61,7 @@ afterEvaluate {
                     ?: "com.github.elytelabs"
                 artifactId = "designstudio"
                 version = (findProperty("version") as? String)?.takeIf { it.isNotBlank() && it != "unspecified" }
-                    ?: "1.0.2"
+                    ?: "1.0.3"
                 from(components["release"])
 
                 pom {
