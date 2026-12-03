@@ -36,7 +36,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:fontFamily="sans-serif-medium"
-            android:text="@string/dh_text_studio"
+            android:text="@string/ds_text_studio"
             android:textColor="@color/studio_text_primary"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -51,7 +51,7 @@
             android:paddingTop="4dp"
             android:paddingEnd="10dp"
             android:paddingBottom="4dp"
-            android:text="@string/dh_reset"
+            android:text="@string/ds_reset"
             android:textColor="#EF4444"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -62,7 +62,7 @@
             android:layout_height="32dp"
             android:layout_marginStart="4dp"
             android:background="?actionBarItemBackground"
-            android:contentDescription="@string/dh_close"
+            android:contentDescription="@string/ds_close"
             android:src="@drawable/ic_close" />
     </LinearLayout>
 
@@ -110,7 +110,7 @@
                 android:ellipsize="end"
                 android:gravity="center"
                 android:maxLines="2"
-                android:text="@string/dh_sample_quote"
+                android:text="@string/ds_sample_quote"
                 android:textColor="#FFFFFF"
                 android:textDirection="anyRtl"
                 android:textSize="16sp"
@@ -124,7 +124,7 @@
                 android:layout_gravity="top|end"
                 android:layout_margin="6dp"
                 android:background="@drawable/rounded_background"
-                android:contentDescription="@string/dh_toggle_canvas_contrast"
+                android:contentDescription="@string/ds_toggle_canvas_contrast"
                 android:padding="5dp"
                 android:src="@drawable/ic_contrast_toggle" />
         </FrameLayout>
@@ -161,7 +161,7 @@
                     android:paddingTop="7dp"
                     android:paddingEnd="16dp"
                     android:paddingBottom="7dp"
-                    android:text="@string/dh_tab_font"
+                    android:text="@string/ds_tab_font"
                     android:textColor="#FFFFFF"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -194,7 +194,7 @@
                     android:paddingTop="7dp"
                     android:paddingEnd="16dp"
                     android:paddingBottom="7dp"
-                    android:text="@string/dh_tab_color"
+                    android:text="@string/ds_tab_color"
                     android:textColor="#4B5563"
                     android:textSize="13sp" />
 
@@ -226,7 +226,7 @@
                     android:paddingTop="7dp"
                     android:paddingEnd="16dp"
                     android:paddingBottom="7dp"
-                    android:text="@string/dh_tab_format"
+                    android:text="@string/ds_tab_format"
                     android:textColor="#4B5563"
                     android:textSize="13sp" />
 
@@ -258,7 +258,7 @@
                     android:paddingTop="7dp"
                     android:paddingEnd="16dp"
                     android:paddingBottom="7dp"
-                    android:text="@string/dh_tab_effects"
+                    android:text="@string/ds_tab_effects"
                     android:textColor="#4B5563"
                     android:textSize="13sp" />
 
@@ -352,7 +352,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:fontFamily="sans-serif-medium"
-                        android:text="@string/dh_text_size"
+                        android:text="@string/ds_text_size"
                         android:textColor="@color/studio_text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -396,7 +396,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
                     android:fontFamily="sans-serif-medium"
-                    android:text="@string/dh_alignment"
+                    android:text="@string/ds_alignment"
                     android:textColor="@color/studio_text_primary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -450,7 +450,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
                     android:fontFamily="sans-serif-medium"
-                    android:text="@string/dh_text_style"
+                    android:text="@string/ds_text_style"
                     android:textColor="@color/studio_text_primary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -516,7 +516,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:fontFamily="sans-serif-medium"
-                        android:text="@string/dh_letter_spacing"
+                        android:text="@string/ds_letter_spacing"
                         android:textColor="@color/studio_text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -568,7 +568,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:fontFamily="sans-serif-medium"
-                        android:text="@string/dh_line_spacing"
+                        android:text="@string/ds_line_spacing"
                         android:textColor="@color/studio_text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -643,7 +643,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:fontFamily="sans-serif-medium"
-                            android:text="@string/dh_stroke_width"
+                            android:text="@string/ds_stroke_width"
                             android:textColor="@color/studio_text_primary"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -733,7 +733,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:fontFamily="sans-serif-medium"
-                            android:text="@string/dh_drop_shadow_blur"
+                            android:text="@string/ds_drop_shadow_blur"
                             android:textColor="@color/studio_text_primary"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -777,7 +777,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="@string/dh_shadow_color"
+                        android:text="@string/ds_shadow_color"
                         android:textColor="@color/studio_text_secondary"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -818,7 +818,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:fontFamily="sans-serif-medium"
-                            android:text="@string/dh_ribbon_roundness"
+                            android:text="@string/ds_ribbon_roundness"
                             android:textColor="@color/studio_text_primary"
                             android:textSize="13sp"
                             android:textStyle="bold" />

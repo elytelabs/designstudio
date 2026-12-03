@@ -61,7 +61,7 @@ class ImageAdapter : RecyclerView.Adapter<ImageAdapter.ViewHolder>() {
                 holder.actionTileLayout.visibility = View.VISIBLE
                 holder.actionTileLayout.setBackgroundResource(R.drawable.bg_tile_gallery)
                 holder.actionTileIcon.setImageResource(R.drawable.ic_tile_gallery)
-                holder.tileLabel.setText(R.string.dh_pick_from_gallery)
+                holder.tileLabel.setText(R.string.ds_pick_from_gallery)
                 holder.selectedOverlay.visibility = View.GONE
 
                 val isGalleryLocked = lockProvider?.isGalleryLocked() == true
@@ -83,7 +83,7 @@ class ImageAdapter : RecyclerView.Adapter<ImageAdapter.ViewHolder>() {
                 holder.actionTileLayout.visibility = View.VISIBLE
                 holder.actionTileLayout.setBackgroundResource(R.drawable.bg_tile_color)
                 holder.actionTileIcon.setImageResource(R.drawable.ic_tile_palette)
-                holder.tileLabel.setText(R.string.dh_color_wheel_title)
+                holder.tileLabel.setText(R.string.ds_color_wheel_title)
                 holder.selectedOverlay.visibility = View.GONE
                 holder.ivImageLockBadge.visibility = View.GONE
 

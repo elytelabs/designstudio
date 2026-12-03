@@ -44,13 +44,13 @@ import java.util.Locale
 private data class PaletteCategory(val labelResId: Int, val colors: List<Int>)
 
 private val PALETTE_CATEGORIES = listOf(
-    PaletteCategory(R.string.dh_palette_all, StudioPalette.ALL_CURATED),
-    PaletteCategory(R.string.dh_palette_bold, StudioPalette.MOTIVATIONAL_BOLD),
-    PaletteCategory(R.string.dh_palette_neon, StudioPalette.AESTHETIC_NEON),
-    PaletteCategory(R.string.dh_palette_calm, StudioPalette.NATURE_SUFI_CALM),
-    PaletteCategory(R.string.dh_palette_pastel, StudioPalette.PASTEL_SOFT),
-    PaletteCategory(R.string.dh_palette_dark, StudioPalette.MELANCHOLY_DARK),
-    PaletteCategory(R.string.dh_palette_vintage, StudioPalette.VINTAGE_EARTHY)
+    PaletteCategory(R.string.ds_palette_all, StudioPalette.ALL_CURATED),
+    PaletteCategory(R.string.ds_palette_bold, StudioPalette.MOTIVATIONAL_BOLD),
+    PaletteCategory(R.string.ds_palette_neon, StudioPalette.AESTHETIC_NEON),
+    PaletteCategory(R.string.ds_palette_calm, StudioPalette.NATURE_SUFI_CALM),
+    PaletteCategory(R.string.ds_palette_pastel, StudioPalette.PASTEL_SOFT),
+    PaletteCategory(R.string.ds_palette_dark, StudioPalette.MELANCHOLY_DARK),
+    PaletteCategory(R.string.ds_palette_vintage, StudioPalette.VINTAGE_EARTHY)
 )
 
 private fun setupPaletteCategoryChips(

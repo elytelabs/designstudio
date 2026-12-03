@@ -181,7 +181,7 @@ class StudioActivity : AppCompatActivity() {
     private fun applyRatio(ratio: CardRatio) {
         currentRatio = ratio
         binding.aspectFrameLayout.aspectRatio = ratio.ratio
-        binding.toolbar.subtitle = "${ratio.label} • ${ratio.targetWidth}×${ratio.targetHeight}"
+        binding.toolbar.subtitle = getString(R.string.ds_ratio_subtitle_format, ratio.label, ratio.targetWidth, ratio.targetHeight)
     }
 
     private fun setupDockTabs() {
@@ -339,9 +339,7 @@ class StudioActivity : AppCompatActivity() {
     }
 
     private fun setupTypographyPanel() {
-        val fonts = if (DesignStudio.injectedFonts.isNotEmpty()) {
-            DesignStudio.injectedFonts
-        } else {
+        val fonts = DesignStudio.injectedFonts.ifEmpty {
             StudioFont.defaultFontCatalog
         }
 
@@ -356,19 +354,19 @@ class StudioActivity : AppCompatActivity() {
         binding.rvFonts.adapter = adapter
 
         binding.sliderFontSize.value = currentFontSizeSp
-        binding.tvFontSizeLabel.text = "Size: ${currentFontSizeSp.toInt()}sp"
+        binding.tvFontSizeLabel.text = getString(R.string.ds_font_size_format, currentFontSizeSp.toInt())
         binding.sliderFontSize.addOnChangeListener { _, value, _ ->
             currentFontSizeSp = value
-            binding.tvFontSizeLabel.text = "Size: ${value.toInt()}sp"
+            binding.tvFontSizeLabel.text = getString(R.string.ds_font_size_format, value.toInt())
             binding.tvQuoteText.textSize = value
         }
 
         binding.sliderLineSpacing.value = currentLineSpacing
-        binding.tvLineSpacingLabel.text = "Height: ${String.format(java.util.Locale.US, "%.2fx", currentLineSpacing)}"
+        binding.tvLineSpacingLabel.text = getString(R.string.ds_line_height_format, currentLineSpacing)
         binding.tvQuoteText.setLineSpacing(0f, currentLineSpacing)
         binding.sliderLineSpacing.addOnChangeListener { _, value, _ ->
             currentLineSpacing = value
-            binding.tvLineSpacingLabel.text = "Height: ${String.format(java.util.Locale.US, "%.2fx", value)}"
+            binding.tvLineSpacingLabel.text = getString(R.string.ds_line_height_format, value)
             binding.tvQuoteText.setLineSpacing(0f, currentLineSpacing)
         }
 
@@ -434,24 +432,24 @@ class StudioActivity : AppCompatActivity() {
     private fun setupFxPanel() {
         binding.sliderBlur.addOnChangeListener { _, value, _ ->
             currentBlurRadius = value.toInt()
-            binding.tvBlurLabel.text = "Photo Blur: ${value.toInt()}%"
+            binding.tvBlurLabel.text = getString(R.string.ds_blur_format, value.toInt())
             applyBlur(currentBlurRadius)
         }
 
         binding.sliderDim.addOnChangeListener { _, value, _ ->
             currentDimAlpha = value / 100f
-            binding.tvDimLabel.text = "Dimness: ${value.toInt()}%"
+            binding.tvDimLabel.text = getString(R.string.ds_dim_format, value.toInt())
             val dimColor = Color.argb((currentDimAlpha * 255).toInt(), 0, 0, 0)
             binding.viewDimOverlay.setBackgroundColor(dimColor)
         }
 
         binding.sliderVignette.addOnChangeListener { _, value, _ ->
             currentVignetteAlpha = value / 100f
-            binding.tvVignetteLabel.text = "Vignette FX: ${value.toInt()}%"
+            binding.tvVignetteLabel.text = getString(R.string.ds_vignette_format, value.toInt())
             binding.vignetteOverlayView.vignetteAlpha = currentVignetteAlpha
         }
 
-        val filters = FilterEffect.values().toList()
+        val filters = FilterEffect.entries
         val adapter = StudioFilterAdapter(filters) { selected ->
             currentFilter = selected
             binding.viewFilterTint.setBackgroundColor(selected.tintColorArgb)
@@ -460,7 +458,7 @@ class StudioActivity : AppCompatActivity() {
     }
 
     private fun setupFramesPanel() {
-        val frames = FrameStyle.values().toList()
+        val frames = FrameStyle.entries
         val adapter = StudioFrameAdapter(frames) { selected ->
             currentFrame = selected
             binding.frameOverlayView.frameStyle = selected
@@ -522,7 +520,7 @@ class StudioActivity : AppCompatActivity() {
         binding.tvQuoteText.textSize = currentFontSizeSp
 
         if (authorName.isNotBlank()) {
-            binding.tvAuthorSignature.text = "— $authorName"
+            binding.tvAuthorSignature.text = getString(R.string.ds_author_signature_format, authorName)
             binding.tvAuthorSignature.visibility = View.VISIBLE
         } else {
             binding.tvAuthorSignature.visibility = View.GONE
@@ -620,7 +618,9 @@ class StudioActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        DesignStudio.clearSessionCallbacks()
+        if (isFinishing) {
+            DesignStudio.clearSessionCallbacks()
+        }
     }
 
     private fun renderCurrentBitmap() = renderCustomRatioBitmap(currentRatio)

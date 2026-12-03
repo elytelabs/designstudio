@@ -69,7 +69,7 @@ class FontStyleAdapter(private val context: Context)
                 text
             }
         } else {
-            context.getString(R.string.dh_sample_text)
+            context.getString(R.string.ds_sample_text)
         }
 
         holder.textView.text = displayText
